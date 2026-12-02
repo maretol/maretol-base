@@ -14,10 +14,10 @@
     "typecheck": "wrangler types && tsc --noEmit"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261120.1",
+    "@cloudflare/workers-types": "^5.20261125.1",
     "html-rewriter-wasm": "^0.4.1",
     "typescript": "^7.0.2",
-    "vitest": "5.1.1",
+    "vitest": "5.1.2",
     "wrangler": "^4.168.0"
   },
   "dependencies": {
