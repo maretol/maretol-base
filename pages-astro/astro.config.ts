@@ -28,6 +28,8 @@ export default defineConfig({
         // 開発サーバーが最初のリクエストの途中で依存を最適化し直すと、React が二重に読み込まれて Island の描画が失敗する。
         // 起動時に最適化を済ませておく
         include: [
+          // @astrojs/internal-helpers が持つ picomatch は CommonJS で、最適化を通さないと workerd で `require is not defined` になり、開発サーバーが起動しない
+          '@astrojs/internal-helpers > picomatch',
           '@lucide/astro',
           'lucide-react',
           '@radix-ui/react-dialog',
