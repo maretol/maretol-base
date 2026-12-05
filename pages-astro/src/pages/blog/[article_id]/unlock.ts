@@ -26,7 +26,7 @@ export const POST: APIRoute = async ({ params, request, cookies, url }) => {
 
   // 総当たりを防ぐため、IP ごと（IPv6 は /64 ごと）に試行回数を制限する（#1301）。制限は colo 単位の近似
   const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown'
-  const { success } = await env.SECRET_UNLOCK_RATE_LIMIT.limit({ key: ipRateLimitKey(ip) })
+  const { success } = await env.POST_RATE_LIMIT.limit({ key: ipRateLimitKey(ip) })
   if (!success) {
     return respond(429, { ok: false, error: '試行回数が多すぎます。しばらく待ってからもう一度お試しください' })
   }

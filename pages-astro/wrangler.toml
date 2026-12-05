@@ -20,13 +20,21 @@ services = [
 ]
 kv_namespaces = [
     { binding = "OGP_FETCHER_CACHE", id = "e04820b5b32b4a8f9b45ecef847bcbb0" },
-    { binding = "IMAGE_CACHE", id = "e5a68d1f3fca4af2975762a3ce235475" }
+    { binding = "IMAGE_CACHE", id = "e5a68d1f3fca4af2975762a3ce235475" },
+    # 匿名投稿ボックス（/box）の投稿と、IP ごとの 1 日の投稿数。投稿は 90 日、投稿数は 2 日で消える（astro_design.md「匿名投稿ボックス」）
+    { binding = "BOX_POSTS", id = "4aad9b89785b4d42823f2162f1284435" }
 ]
 secrets_store_secrets = [
     { binding = "CLARITY_ID", store_id = "da1dbdf4b4e24ed3b82c0d8e117f09d4", secret_name = "CLARITY_ID" },
     { binding = "AXIOM_ENDPOINT", store_id = "da1dbdf4b4e24ed3b82c0d8e117f09d4", secret_name = "AXIOM_ENDPOINT" },
     { binding = "AXIOM_APITOKEN", store_id = "da1dbdf4b4e24ed3b82c0d8e117f09d4", secret_name = "AXIOM_APITOKEN" },
-    { binding = "SECRET_ARTICLE_COOKIE_KEY", store_id = "da1dbdf4b4e24ed3b82c0d8e117f09d4", secret_name = "SECRET_ARTICLE_COOKIE_KEY" }
+    { binding = "SECRET_ARTICLE_COOKIE_KEY", store_id = "da1dbdf4b4e24ed3b82c0d8e117f09d4", secret_name = "SECRET_ARTICLE_COOKIE_KEY" },
+    # 匿名投稿ボックス。Turnstile の検証、Claude API による分類、分類ごとの Discord の Webhook（通常 / 誹謗中傷と判定失敗 / スパム疑惑）
+    { binding = "TURNSTILE_SECRET", store_id = "da1dbdf4b4e24ed3b82c0d8e117f09d4", secret_name = "TURNSTILE_SECRET" },
+    { binding = "CLAUDE_API_KEY_FOR_BOX", store_id = "da1dbdf4b4e24ed3b82c0d8e117f09d4", secret_name = "CLAUDE_API_KEY_FOR_BOX" },
+    { binding = "BOX_WEBHOOK_NORMAL", store_id = "da1dbdf4b4e24ed3b82c0d8e117f09d4", secret_name = "MESSAGE_PRD_NORMAL" },
+    { binding = "BOX_WEBHOOK_INSULT", store_id = "da1dbdf4b4e24ed3b82c0d8e117f09d4", secret_name = "MESSAGE_PRD_INSULT" },
+    { binding = "BOX_WEBHOOK_SPAM", store_id = "da1dbdf4b4e24ed3b82c0d8e117f09d4", secret_name = "MESSAGE_PRD_SPAM" }
 ]
 # 記事本文の画像の寸法と blur を作るために原本を読む。remote = true はローカル開発でも実バケットを読むための指定で、デプロイ時の挙動には影響しない
 r2_buckets = [
@@ -37,9 +45,11 @@ r2_buckets = [
     { binding = "STATIC", bucket_name = "static", remote = true }
 ]
 images = { binding = "IMAGE_TRANSFORMATION", remote = true }
-# 限定公開記事の解錠（POST /blog/{id}/unlock）の試行回数の制限。IP ごと（IPv6 は /64 ごと）に 60 秒で 5 回まで（#1301）
+# POST の回数の制限。IP ごと（IPv6 は /64 ごと）に 60 秒で 5 回まで。
+# 限定公開記事の解錠（POST /blog/{id}/unlock、#1301）と、匿名投稿ボックスの投稿（POST /box/submit、#1486）が使う。
+# 両者はキーの接頭辞で分けて別々に数える
 ratelimits = [
-    { name = "SECRET_UNLOCK_RATE_LIMIT", namespace_id = "1001", simple = { limit = 5, period = 60 } }
+    { name = "POST_RATE_LIMIT", namespace_id = "1001", simple = { limit = 5, period = 60 } }
 ]
 
 # Workers Cache。ヒット時は Worker が起動しない。パージは src/worker.ts の RPC メソッド purgeTags()
@@ -55,6 +65,8 @@ enabled = true
 [vars]
 HOST = "https://www.maretol.xyz"
 ENV = "PRD"
+# 匿名投稿ボックスの Turnstile のサイトキー（ブラウザに渡す公開の値）。開発サーバーでは使わず、公式のテスト用キーを使う（src/lib/api/turnstile.ts）
+TURNSTILE_SITE_KEY = "0x4AAAAAAGgiWLtbY5xMTajP"
 
 [env.staging]
 name = "maretol-base-v4-stg"
@@ -62,19 +74,30 @@ name = "maretol-base-v4-stg"
 # 空にしないと staging のデプロイのたびに CI の wrangler が本番のドメインを確認なしに stg へ付け替える（#1443）
 routes = []
 workers_dev = true
+# バージョンごとのプレビュー URL（<バージョン ID の先頭>-maretol-base-v4-stg.….workers.dev）は出さない。
+# 別のホスト名になるので、workers.dev に掛けた Cloudflare Access（/box*）の外から投稿の受付に届いてしまう
+preview_urls = false
 services = [
     { binding = "CMS_RPC", service = "cms-data-fetcher-stg" },
     { binding = "OGP_RPC", service = "ogp-data-fetcher-stg" },
 ]
 kv_namespaces = [
     { binding = "OGP_FETCHER_CACHE", id = "e04820b5b32b4a8f9b45ecef847bcbb0" },
-    { binding = "IMAGE_CACHE", id = "e5a68d1f3fca4af2975762a3ce235475" }
+    { binding = "IMAGE_CACHE", id = "e5a68d1f3fca4af2975762a3ce235475" },
+    # 投稿ボックスの KV は本番と分ける（テスト投稿を本番の投稿や投稿数に混ぜない）
+    { binding = "BOX_POSTS", id = "cd25e13a3b0547b48ab9f1df22acaf4c" }
 ]
 secrets_store_secrets = [
     { binding = "CLARITY_ID", store_id = "da1dbdf4b4e24ed3b82c0d8e117f09d4", secret_name = "CLARITY_ID" },
     { binding = "AXIOM_ENDPOINT", store_id = "da1dbdf4b4e24ed3b82c0d8e117f09d4", secret_name = "AXIOM_ENDPOINT" },
     { binding = "AXIOM_APITOKEN", store_id = "da1dbdf4b4e24ed3b82c0d8e117f09d4", secret_name = "AXIOM_APITOKEN" },
-    { binding = "SECRET_ARTICLE_COOKIE_KEY", store_id = "da1dbdf4b4e24ed3b82c0d8e117f09d4", secret_name = "SECRET_ARTICLE_COOKIE_KEY" }
+    { binding = "SECRET_ARTICLE_COOKIE_KEY", store_id = "da1dbdf4b4e24ed3b82c0d8e117f09d4", secret_name = "SECRET_ARTICLE_COOKIE_KEY" },
+    # 匿名投稿ボックス。Turnstile と Claude API の鍵は本番と共用。Webhook は 3 分類ともテスト用チャンネルに向ける
+    { binding = "TURNSTILE_SECRET", store_id = "da1dbdf4b4e24ed3b82c0d8e117f09d4", secret_name = "TURNSTILE_SECRET" },
+    { binding = "CLAUDE_API_KEY_FOR_BOX", store_id = "da1dbdf4b4e24ed3b82c0d8e117f09d4", secret_name = "CLAUDE_API_KEY_FOR_BOX" },
+    { binding = "BOX_WEBHOOK_NORMAL", store_id = "da1dbdf4b4e24ed3b82c0d8e117f09d4", secret_name = "MESSAGE_STG" },
+    { binding = "BOX_WEBHOOK_INSULT", store_id = "da1dbdf4b4e24ed3b82c0d8e117f09d4", secret_name = "MESSAGE_STG" },
+    { binding = "BOX_WEBHOOK_SPAM", store_id = "da1dbdf4b4e24ed3b82c0d8e117f09d4", secret_name = "MESSAGE_STG" }
 ]
 r2_buckets = [
     { binding = "IMAGES", bucket_name = "images" },
@@ -85,7 +108,7 @@ r2_buckets = [
 ]
 images = { binding = "IMAGE_TRANSFORMATION" }
 ratelimits = [
-    { name = "SECRET_UNLOCK_RATE_LIMIT", namespace_id = "1002", simple = { limit = 5, period = 60 } }
+    { name = "POST_RATE_LIMIT", namespace_id = "1002", simple = { limit = 5, period = 60 } }
 ]
 
 [env.staging.cache]
@@ -100,3 +123,4 @@ enabled = true
 [env.staging.vars]
 HOST = "https://maretol-base-v4-stg.maretol-ruha.workers.dev"
 ENV = "STG"
+TURNSTILE_SITE_KEY = "0x4AAAAAAGgiWLtbY5xMTajP"

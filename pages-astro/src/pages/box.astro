@@ -1,0 +1,26 @@
+---
+import SiteLayout from '@/layouts/SiteLayout.astro'
+import InfoArticle from '@/components/article/InfoArticle.astro'
+import BoxForm from '@/components/box/BoxForm.astro'
+import { loadInfoPage } from '@/lib/info_page'
+
+// 匿名投稿ボックス（astro_design.md「匿名投稿ボックス」）。投稿の受付は pages/box/submit.ts。
+// 説明と注意書きは CMS の info の /box に書き、そのあとにフォームを置く
+const PATH = '/box'
+const TITLE = '匿名メッセージ'
+
+const page = await loadInfoPage(Astro, {
+  path: PATH,
+  metaTitle: TITLE,
+  description: '管理人に匿名でメッセージを送れます',
+})
+if (page instanceof Response) {
+  return page
+}
+---
+
+<SiteLayout meta={page.meta} class="min-w-0">
+  <InfoArticle info={page.info} title={TITLE} path={PATH} articleID="box">
+    <BoxForm />
+  </InfoArticle>
+</SiteLayout>

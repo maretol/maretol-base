@@ -26,6 +26,9 @@ const routes: Partial<Record<string, string[]>> = {
   '/about': [],
   '/contact': [],
   '/secret': [],
+  '/box': [],
+  // 投稿の受付は POST で、POST はここを通らない。GET で開かれたときは 404 になる
+  '/box/submit': [],
   '/artifacts/post-for-nostter': [],
   '/rss/feed.rdf': [],
   '/rss/comics.rdf': [],
