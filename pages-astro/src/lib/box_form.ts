@@ -76,14 +76,15 @@ export function setupBoxForm(): void {
     return
   }
   const sendingLabel = '送信中...'
+  const sentLabel = '送信しました'
   const buttonLabel = button.textContent
 
   const showCount = () => {
     counter.textContent = String(textarea.value.length)
   }
 
-  const showStatus = (state: 'success' | 'error', text: string) => {
-    status.dataset.state = state
+  // ボタンの下に出すエラー。送信できたことは、ボタンの文言で示す
+  const showError = (text: string) => {
     status.textContent = text
   }
 
@@ -96,23 +97,24 @@ export function setupBoxForm(): void {
     }
     // 送信のあとはボタンを無効にしているので、ここで止まるのは、ページを読み込み直してすぐに送ろうとしたとき
     if (isCoolingDown(readLastSentAt(), Date.now())) {
-      showStatus('error', '続けての送信はできません。時間をおいてからもう一度お試しください')
+      showError('続けての送信はできません。時間をおいてからもう一度お試しください')
       return
     }
     button.disabled = true
     button.textContent = sendingLabel
     void submit(form).then((result) => {
-      button.textContent = buttonLabel
       if (result.ok) {
         textarea.value = ''
         showCount()
         writeLastSentAt(Date.now())
-        showStatus('success', '送信しました。ありがとうございます')
-        // 送信できたら、ページを読み込み直すまでボタンは押せないままにする（押し間違いの連投を防ぐ）。
+        // 送信できたら、ページを読み込み直すまでボタンは押せないままにし、ボタンに「送信しました」と出す（押し間違いの連投を防ぐ）。
         // 読み込み直してすぐの送信は、上の isCoolingDown で止める。待ち時間は表示しない
+        button.textContent = sentLabel
+        showError('')
         return
       }
-      showStatus('error', result.error)
+      button.textContent = buttonLabel
+      showError(result.error)
       // Turnstile のトークンは 1 回しか使えないので、送り直せるように取り直す
       window.turnstile?.reset()
       button.disabled = false
