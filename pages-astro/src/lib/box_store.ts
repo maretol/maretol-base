@@ -15,7 +15,8 @@ export type PostRecord = {
   country: string | null
   // Cloudflare のリクエスト ID。Cloudflare 側のログと突き合わせるときに使う
   ray: string | null
-  // 送信元のポート。Transform Rule でヘッダに載せているときだけ入る（pages/box/submit.ts）
+  // 送信元のポート。Cloudflare の Transform Rule を通ったリクエストだけ入る（pages/box/submit.ts）。
+  // ルールが効かない staging と開発サーバーでは null
   clientPort: string | null
   // 分類の結果。受け付けた時点では null で、分類のあとに書き戻す
   moderation: (Moderation & { promptVersion: string }) | null

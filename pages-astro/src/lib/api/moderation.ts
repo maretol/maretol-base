@@ -16,8 +16,9 @@ import { cachedRead } from '@/lib/cached_read'
 // 応答を返したあとの waitUntil の中で呼ぶので、リトライを含めて waitUntil の時間（30 秒ほど）に収める
 const TIMEOUT_MS = 8000
 const MAX_RETRIES = 1
-// 分類と 1 文の理由だけを出させる。thinking の分も含まれるので、出力そのものより大きく取る
-const MAX_TOKENS = 1024
+// 分類と 1 文の理由だけを出させる。thinking の分も含まれるので、出力そのものよりずっと大きく取る。
+// 足りないと stop_reason が max_tokens になり、普通の投稿まで「判定失敗」になる。上限を上げても、課金は実際に出力した分だけ
+const MAX_TOKENS = 4096
 
 const getClient = cachedRead<Anthropic>('CLAUDE_API_KEY_FOR_BOX', async () => {
   const apiKey = await env.CLAUDE_API_KEY_FOR_BOX.get()

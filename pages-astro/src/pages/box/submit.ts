@@ -4,6 +4,7 @@ import { sendNotification } from '@/lib/api/discord'
 import { moderate } from '@/lib/api/moderation'
 import { verifyTurnstile } from '@/lib/api/turnstile'
 import { sendLogs } from '@/lib/axiom'
+import { MAX_BODY_BYTES, readLimited } from '@/lib/box_body'
 import { countKey, DAILY_LIMIT, POST_TTL_SECONDS, postKey, rateLimitKey } from '@/lib/box_limit'
 import { checkMessage } from '@/lib/box_message'
 import { MODERATION_PROMPT_VERSION } from '@/lib/box_moderation'
@@ -23,12 +24,37 @@ const TURNSTILE_FIELD = 'cf-turnstile-response'
 // 送信元のポートを載せるヘッダ。Cloudflare の Transform Rule（Set dynamic で to_string(cf.edge.client_port)）が上書きして載せる。
 // IPv4 を複数の契約者で共有している回線では、発信者の特定に IP と時刻のほかにポートが要る
 const CLIENT_PORT_HEADER = 'X-Client-Port'
+// 同じ Transform Rule が固定の値（Set static）で載せるヘッダ。ルールを通ったリクエストの印にする
+const CLIENT_PORT_SOURCE_HEADER = 'X-Client-Port-Source'
+const CLIENT_PORT_SOURCE = 'edge'
 
-// ヘッダの値がポート番号として読めるときだけ残す。Transform Rule が無い環境（staging や開発サーバー）では、
-// 送信者が自分で付けた値がそのまま届くので、数字でないものは捨てる
+// 送信元のポート。Transform Rule を通った印があり、値がポート番号として読めるときだけ残す。
+// ルールが効いていない環境（staging、開発サーバー、ルールを外した本番）では印が付かないので、送信者が自分で付けた値を記録しない。
+// 印も送信者が付けられるので、ルールが効いていない環境での偽の値を防ぎきるものではない
 function readClientPort(headers: Headers): string | null {
+  if (headers.get(CLIENT_PORT_SOURCE_HEADER) !== CLIENT_PORT_SOURCE) {
+    return null
+  }
   const port = headers.get(CLIENT_PORT_HEADER)
   return port !== null && /^\d{1,5}$/.test(port) ? port : null
+}
+
+// フォームの内容を読む。ボディが大きすぎるときは 'too_large'、フォームとして読めないときは null。
+// request.formData() はボディの全体をメモリに読み込むので、先に大きさを確かめる。
+// Content-Length は送信者の申告なので、合わない値や、付いていない場合（chunked）に備えて、読みながらも数える
+async function readForm(request: Request): Promise<FormData | 'too_large' | null> {
+  if (Number(request.headers.get('Content-Length')) > MAX_BODY_BYTES) {
+    return 'too_large'
+  }
+  const body = await readLimited(request.body, MAX_BODY_BYTES).catch(() => null)
+  if (body === null) {
+    return null
+  }
+  if (body === 'too_large') {
+    return 'too_large'
+  }
+  const contentType = request.headers.get('Content-Type') ?? ''
+  return new Response(body, { headers: { 'Content-Type': contentType } }).formData().catch(() => null)
 }
 
 function respond(status: number, result: SubmitResult): Response {
@@ -80,7 +106,10 @@ export const POST: APIRoute = async ({ request, locals }) => {
     return respond(429, { ok: false, error: '本日の受付は上限に達しました。明日またお試しください' })
   }
 
-  const form = await request.formData().catch(() => null)
+  const form = await readForm(request)
+  if (form === 'too_large') {
+    return respond(413, { ok: false, error: '送信する内容が大きすぎます' })
+  }
   const checked = checkMessage(form?.get('message'))
   if (!checked.ok) {
     return respond(400, { ok: false, error: checked.error })

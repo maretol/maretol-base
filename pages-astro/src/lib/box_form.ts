@@ -55,9 +55,10 @@ async function submit(form: HTMLFormElement): Promise<SubmitResult> {
     if (response.headers.get('Content-Type')?.includes('application/json')) {
       return (await response.json()) as SubmitResult
     }
-    // JSON でない 403 は、Worker に届く前に WAF が止めたもの（日本国外からの送信など）
+    // JSON でない 403 は、Worker に届く前に止められたもの（WAF による日本国外からの送信の拒否など）。
+    // 止められた理由はここからは分からないので、文面では理由を示さない（受け付ける条件はページに書いてある）
     if (response.status === 403) {
-      return { ok: false, error: '送信を受け付けられませんでした。投稿は日本国内からのみ受け付けています' }
+      return { ok: false, error: '送信を受け付けられませんでした' }
     }
     return { ok: false, error: '送信に失敗しました。時間をおいてもう一度お試しください' }
   } catch {

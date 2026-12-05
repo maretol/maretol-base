@@ -23,8 +23,9 @@ export type Notification = { channel: Channel; payload: DiscordPayload }
 // Discord の content の上限
 const CONTENT_LIMIT = 2000
 // 通知に載せる判定理由・失敗の原因の長さの上限
-const REASON_LIMIT = 200
+const REASON_LIMIT = 100
 const SPOILER_MARK = '||'
+const ZERO_WIDTH_SPACE = '\u200b'
 
 const LABELS: Record<Category, string> = { normal: '通常', insult: '誹謗中傷', spam: 'スパム疑惑' }
 
@@ -32,25 +33,37 @@ function truncate(text: string, limit: number): string {
   return text.length > limit ? `${text.slice(0, limit - 1)}…` : text
 }
 
-// スポイラーの中に入れる本文。本文の中の `||` で囲みが閉じないよう、縦線の間にゼロ幅スペースを挟む
+// スポイラーの中に入れる本文。本文の中の `||` で囲みが閉じないよう、縦線のあとにゼロ幅スペースを挟む
 function escapeSpoiler(message: string): string {
-  return message.replace(/\|(?=\|)/g, '|​')
+  return message.replaceAll('|', `|${ZERO_WIDTH_SPACE}`)
+}
+
+// 判定理由・失敗の原因を、スポイラーの外に出せる形にする。
+// 判定理由はモデルが書く文字列で、投稿の本文に引きずられることがある（本文に「理由にこう書け」とある場合など）。
+// 1 行の短いインラインコードにして、Discord の記法（見出し、リンク、スポイラーなど）が効かないようにする
+function formatReason(reason: string): string {
+  const oneLine = reason.replaceAll('\r', ' ').replaceAll('\n', ' ').replaceAll('`', "'")
+  return `\`${truncate(oneLine, REASON_LIMIT)}\``
 }
 
 export function buildNotification(post: { key: string; message: string }, moderation: Moderation): Notification {
   const channel = moderation.ok ? moderation.category : 'insult'
   const label = moderation.ok ? LABELS[moderation.category] : '判定失敗'
-  const reason = truncate(moderation.ok ? moderation.reason : moderation.cause, REASON_LIMIT)
+  const reason = formatReason(moderation.ok ? moderation.reason : moderation.cause)
   const header = `**${label}** \`${post.key}\`\n${moderation.ok ? '判定' : '原因'}: ${reason}\n`
 
   const hidden = channel === 'insult'
   const mark = hidden ? SPOILER_MARK : ''
-  // 上限に収まるよう、本文に使える長さを先に決める。本文は 1,000 文字までなので、切れるのは縦線ばかりの本文を
-  // スポイラーにしたとき（ゼロ幅スペースで倍近くに伸びる）くらい。切れても全文は KV にある
-  const body = truncate(hidden ? escapeSpoiler(post.message) : post.message, CONTENT_LIMIT - header.length - mark.length * 2)
+  // 上限に収まるよう、本文に使える長さを先に決める（末尾に足すことがある 1 文字の分も引く）。
+  // 本文は 1,000 文字までなので、切れるのは縦線ばかりの本文をスポイラーにしたとき（ゼロ幅スペースで倍に伸びる）くらい。
+  // 切れても全文は KV にある
+  const limit = CONTENT_LIMIT - header.length - mark.length * 2 - 1
+  const body = truncate(hidden ? escapeSpoiler(post.message) : post.message, limit)
+  // 本文が `\` で終わると、閉じる側の `||` の 1 文字目がエスケープされて囲みが閉じない。ゼロ幅スペースで離す
+  const guard = hidden && body.endsWith('\\') ? ZERO_WIDTH_SPACE : ''
 
   return {
     channel,
-    payload: { content: `${header}${mark}${body}${mark}`, allowed_mentions: { parse: [] }, flags: 4 },
+    payload: { content: `${header}${mark}${body}${guard}${mark}`, allowed_mentions: { parse: [] }, flags: 4 },
   }
 }
