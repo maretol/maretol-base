@@ -66,7 +66,7 @@ enabled = true
 HOST = "https://www.maretol.xyz"
 ENV = "PRD"
 # 匿名投稿ボックスの Turnstile のサイトキー（ブラウザに渡す公開の値）。開発サーバーでは使わず、公式のテスト用キーを使う（src/lib/api/turnstile.ts）
-TURNSTILE_SITE_KEY = "REPLACE_WITH_TURNSTILE_SITE_KEY"
+TURNSTILE_SITE_KEY = "0x4AAAAAAGgiWLtbY5xMTajP"
 
 [env.staging]
 name = "maretol-base-v4-stg"
@@ -120,4 +120,4 @@ enabled = true
 [env.staging.vars]
 HOST = "https://maretol-base-v4-stg.maretol-ruha.workers.dev"
 ENV = "STG"
-TURNSTILE_SITE_KEY = "REPLACE_WITH_TURNSTILE_SITE_KEY"
+TURNSTILE_SITE_KEY = "0x4AAAAAAGgiWLtbY5xMTajP"
