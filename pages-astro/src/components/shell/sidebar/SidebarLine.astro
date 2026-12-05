@@ -1,5 +1,5 @@
 ---
-// 固定文言（CMS の static）の 1 行。「/contact」「/about」で始まる語は、そのページへのリンクにする
+// 固定文言（CMS の static）の 1 行。「/contact」「/box」と「/about」で始まる語は、そのページへのリンクにする
 type Props = { text: string }
 
 const words = Astro.props.text.split(' ')
@@ -10,6 +10,10 @@ const words = Astro.props.text.split(' ')
     words.map((word) =>
       word === '/contact' ? (
         <a href="/contact" class="hover:underline">
+          {word}
+        </a>
+      ) : word === '/box' ? (
+        <a href="/box" class="hover:underline">
           {word}
         </a>
       ) : word.startsWith('/about') ? (

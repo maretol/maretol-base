@@ -6,6 +6,7 @@ import {
   ImageIcon,
   InfoIcon,
   MailIcon,
+  MessageCircleIcon,
   NotebookTextIcon,
   RssIcon,
 } from '@lucide/astro'
@@ -16,7 +17,9 @@ import { cn } from '@/lib/utils'
 
 const iconClassName = 'w-4 h-4'
 const buttonClassName = cn(buttonVariants({ variant: 'outline' }), 'w-full gap-1 font-suse font-semibold')
-const subButtonClassName = cn(buttonVariants({ variant: 'outline' }), 'w-12')
+// アイコンだけのボタン。幅は 12 までで、狭い画面では 4 つが 1 列の半分に収まるように縮む
+const subButtonSizeClassName = 'flex-1 min-w-0 max-w-12'
+const subButtonClassName = cn(buttonVariants({ variant: 'outline' }), subButtonSizeClassName, 'px-0')
 
 // RSS のメニューに出すフィード。アイコンは上の各ボタンと同じ
 const host = getHostname()
@@ -47,13 +50,16 @@ const rssMenu = [
     <a href="/contact" class={subButtonClassName} aria-label="Contact">
       <MailIcon class={iconClassName} />
     </a>
+    <a href="/box" class={subButtonClassName} aria-label="Message Box">
+      <MessageCircleIcon class={iconClassName} />
+    </a>
     {
       /* RSS はフィードが 3 つあるので、ボタンでメニューを開く。details なので JS 無しでも開閉でき、
          外側のクリックと Esc で閉じることだけを下の script が行う。各行はフィードへのリンクと、URL をコピーするボタン */
     }
-    <details class="relative" data-rss-menu>
+    <details class={cn('relative', subButtonSizeClassName)} data-rss-menu>
       <summary
-        class={cn(subButtonClassName, 'list-none cursor-pointer [&::-webkit-details-marker]:hidden')}
+        class={cn(subButtonClassName, 'w-full max-w-none list-none cursor-pointer [&::-webkit-details-marker]:hidden')}
         aria-label="RSS フィード"
         title="RSS フィード"
       >
