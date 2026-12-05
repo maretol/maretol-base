@@ -74,6 +74,9 @@ name = "maretol-base-v4-stg"
 # 空にしないと staging のデプロイのたびに CI の wrangler が本番のドメインを確認なしに stg へ付け替える（#1443）
 routes = []
 workers_dev = true
+# バージョンごとのプレビュー URL（<バージョン ID の先頭>-maretol-base-v4-stg.….workers.dev）は出さない。
+# 別のホスト名になるので、workers.dev に掛けた Cloudflare Access（/box*）の外から投稿の受付に届いてしまう
+preview_urls = false
 services = [
     { binding = "CMS_RPC", service = "cms-data-fetcher-stg" },
     { binding = "OGP_RPC", service = "ogp-data-fetcher-stg" },
