@@ -57,13 +57,17 @@ async function readForm(request: Request): Promise<FormData | 'too_large' | null
   return new Response(body, { headers: { 'Content-Type': contentType } }).formData().catch(() => null)
 }
 
+// KV は同じキーへの書き込みが 1 秒に 1 回までで、超えた put は 429 の例外になる。
+// 受付の保存から判定結果の書き戻しまで、これだけ空ける（1 秒ちょうどを避けて少し余裕を持たせる）
+const KV_WRITE_INTERVAL_MS = 1100
+
 function respond(status: number, result: SubmitResult): Response {
   return Response.json(result, { status })
 }
 
 // 分類して Discord に通知し、結果を KV の記録に書き戻す。応答を返したあとに waitUntil の中で動かす。
 // 分類に失敗した投稿も「判定失敗」として通知するので、ここで投稿が失われることはない（通知に失敗しても KV には残っている）
-async function moderateAndNotify(key: string, record: PostRecord, expiration: number): Promise<void> {
+async function moderateAndNotify(key: string, record: PostRecord, expiration: number, savedAt: number): Promise<void> {
   const moderation = await moderate(record.message)
   const sent = await sendNotification(buildNotification({ key, message: record.message }, moderation))
 
@@ -76,8 +80,14 @@ async function moderateAndNotify(key: string, record: PostRecord, expiration: nu
     console.error('[box/submit.ts] notification failed', { key, cause: sent.cause })
     events.push(createEvent('box_notify_failed', { post_key: key, cause: sent.cause }))
   }
+  // 分類がすぐ失敗したとき（鍵を読めない、401 など）は、受付の保存から 1 秒経っていないことがある
+  await scheduler.wait(Math.max(0, savedAt + KV_WRITE_INTERVAL_MS - Date.now()))
   try {
-    const judged = { ...record, moderation: { ...moderation, promptVersion: MODERATION_PROMPT_VERSION }, notified: sent.ok }
+    const judged = {
+      ...record,
+      moderation: { ...moderation, promptVersion: MODERATION_PROMPT_VERSION },
+      notified: sent.ok,
+    }
     await savePost(key, judged, expiration)
   } catch (e) {
     console.error('[box/submit.ts] failed to save the moderation result', { key }, e)
@@ -147,6 +157,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     recordLogEvent(locals, createEvent('box_store_failed', { stage: 'post', ...describeError(e) }))
     return respond(500, { ok: false, error: '保存に失敗しました。時間をおいて再送してください' })
   }
+  const savedAt = Date.now()
 
   // 投稿数の加算に失敗しても、投稿は受け付ける
   await writeCount(dailyCountKey, count + 1).catch((e: unknown) => {
@@ -155,6 +166,6 @@ export const POST: APIRoute = async ({ request, locals }) => {
   })
 
   recordLogEvent(locals, createEvent('box_post', { post_key: key }))
-  waitUntil(moderateAndNotify(key, record, expiration))
+  waitUntil(moderateAndNotify(key, record, expiration, savedAt))
   return respond(200, { ok: true })
 }
