@@ -251,7 +251,7 @@ Astro 7 の `src/fetch.ts`（Advanced Routing）は使わず、wrangler の `mai
 
 ### 匿名投稿ボックス
 
-管理人に匿名でメッセージを送るページ（`/box`、issue #1486）。投稿は記事や漫画に結びつけない。届いた投稿は Discord で管理人だけが読み、返答はブログの記事で行う。
+管理人に匿名でメッセージを送るページ（`/box`、issue #1486）。説明と注意書きは CMS の固定ページ（info の `/box`）に書き、ほかの固定ページと同じ部品（`InfoArticle`）で表示して、本文のあとにフォームを置く。info が無ければページは 404 になる。投稿は記事や漫画に結びつけない。届いた投稿は Discord で管理人だけが読み、返答はブログの記事で行う。
 
 投稿の受付（`POST /box/submit`、`src/pages/box/submit.ts`）は、次の順に処理する。
 
@@ -266,7 +266,7 @@ Astro 7 の `src/fetch.ts`（Advanced Routing）は使わず、wrangler の `mai
 - **分類できなかったとき**（タイムアウト、429、5xx、鍵の失効や残高切れ、判定の拒否、形式の違う出力）は、再判定の仕組みを持たず、「判定失敗」として通知する。鍵の失効のように直らない失敗にも、通知のラベルで気づける
 - **通知**（`src/lib/box_notify.ts`、`src/lib/api/discord.ts`）は、分類ごとに Discord のチャンネルを分ける。誹謗中傷と判定失敗は同じチャンネルへ送り、本文をスポイラーにして開くまで見えないようにする（本文の `|` と末尾の `\` で囲みが外れないよう、ゼロ幅スペースを挟む）。判定理由はスポイラーの外に出すが、モデルの出力なので、100 文字までの 1 行のインラインコードにして Discord の記法が効かないようにする。通知には KV のキーを載せ、送信元は載せない（Discord には期限なく残るので、送信元は 90 日で消える KV にだけ置く）。本文のメンションは無効にし、URL のプレビューも出さない
 - **国の制限**は WAF のカスタムルールで行う（投稿の受付への POST のうち、日本以外からのものを Block）。Worker では判定しない。WAF が止めた応答は JSON ではない 403 になる。フォームは理由を示さずに「受け付けられませんでした」とだけ表示する（JSON ではない 403 が国の制限によるものとは限らないため）。staging（workers.dev）は WAF の対象外なので、代わりに Cloudflare Access を `/box*` に掛けて、ログインした本人だけが投稿できるようにしている（ダッシュボードで設定）。Access の外になるプレビュー URL は `preview_urls = false` で止めている
-- **フォーム**（`src/components/box/BoxForm.astro`、`src/lib/box_form.ts`）は island にせず、script で動かす。Turnstile のウィジェットが自分で DOM を書き換えるため。送信のあと 60 秒は、ブラウザの中だけで次の送信を止める（押し間違いの連投を防ぐためで、サーバー側には同じ長さの制限を持たない）。script が動くまでは送信ボタンを無効にしておく
+- **フォーム**（`src/components/box/BoxForm.astro`、`src/lib/box_form.ts`）は island にせず、script で動かす。Turnstile のウィジェットが自分で DOM を書き換えるため。送信できたあとは、ページを読み込み直すまで送信ボタンを無効のままにする（押し間違いの連投を防ぐためで、待ち時間は表示しない。サーバー側は続けて送るまでの時間を制限していない）。script が動くまでは送信ボタンを無効にしておく
 - **Secrets Store** から読むのは、Turnstile のシークレットキー、Claude API の鍵、分類ごとの Webhook の URL。staging は Webhook を 3 分類ともテスト用のチャンネルに向け、KV も本番と分ける。Turnstile のサイトキーは公開の値なので `wrangler.toml` の vars に置く
 - **開発サーバー**では、Turnstile は公式のテスト用キー（必ず通る）を使う。Claude API の鍵と Webhook をローカルの Secrets Store に作っていなければ、投稿は「判定失敗」になり、通知は送られない（どちらもログに出る）
 - 他オリジンからの POST は、Astro の `checkOrigin`（既定で有効）が 403 にする
