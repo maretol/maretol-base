@@ -1,5 +1,5 @@
 ---
-import { BookImageIcon, ImageIcon, InfoIcon, ListIcon, MailIcon, NotebookTextIcon } from '@lucide/astro'
+import { BookImageIcon, ImageIcon, InfoIcon, ListIcon, MailIcon, MessageCircleIcon, NotebookTextIcon } from '@lucide/astro'
 import SiteLayout from '@/layouts/SiteLayout.astro'
 import Article from '@/components/article/Article.astro'
 import ComicOverview from '@/components/comic/ComicOverview.astro'
@@ -106,7 +106,7 @@ const otherContentClassName = cn(buttonVariants({ variant: 'outline' }), 'w-full
             Other Contents
           </TopPageTitle>
         </div>
-        <div class="flex md:flex-row flex-col gap-4 justify-center items-center">
+        <div class="flex lg:flex-row flex-col gap-4 justify-center items-center">
           <a href="/about" class={otherContentClassName}>
             <div class="flex items-center gap-2">
               <InfoIcon class="h-6 w-6" />{' '}
@@ -120,6 +120,14 @@ const otherContentClassName = cn(buttonVariants({ variant: 'outline' }), 'w-full
               <MailIcon class="h-6 w-6" />{' '}
               <p>
                 <span class="alphabet">Contact :</span> 連絡はこちら
+              </p>
+            </div>
+          </a>
+          <a href="/box" class={otherContentClassName}>
+            <div class="flex items-center gap-2">
+              <MessageCircleIcon class="h-6 w-6" />{' '}
+              <p>
+                <span class="alphabet">Message Box :</span> 匿名メッセージ
               </p>
             </div>
           </a>
