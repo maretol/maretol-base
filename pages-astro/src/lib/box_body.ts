@@ -1,7 +1,7 @@
 // 匿名投稿ボックスのリクエストボディを、上限を付けて読む（pages/box/submit.ts）
 
 // ボディの大きさの上限（バイト）。本文は 1,000 文字までで、Turnstile のトークンと multipart の区切りを足しても数 KB に収まる
-export const MAX_BODY_BYTES = 32 * 1024
+export const MAX_BODY_BYTES = 16 * 1024
 
 // ストリームを最後まで読んで 1 つにまとめる。合計が limit を超えたら、そこで読むのをやめて 'too_large' を返す
 export async function readLimited(

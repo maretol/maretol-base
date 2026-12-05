@@ -257,7 +257,7 @@ Astro 7 の `src/fetch.ts`（Advanced Routing）は使わず、wrangler の `mai
 
 1. 連打の制限。Rate Limiting バインディング（`POST_RATE_LIMIT`）で、IP ごと（IPv6 は /64 ごと）に 60 秒で 5 回まで。失敗した送信も数える。限定公開記事の解錠と同じバインディングを使い、キーに `box:` を付けて別々に数える
 2. 1 日の投稿数の制限。IP ごとに 5 件まで（日付は日本時間で区切る）。KV のカウンタで数え、数えるのは受け付けた投稿だけ。KV は反映に時間差があるので、ほぼ同時の送信では少し超えることがある（許容する）
-3. 本文の検証（`src/lib/box_message.ts`）。その前に、リクエストボディが 32 KB を超えるものは 413 で断る（`src/lib/box_body.ts`。`Content-Length` を見たうえで、読みながらも数える）。改行を LF に揃え、連続する空行を 1 行にまとめてから、空と 1,000 文字超を断る
+3. 本文の検証（`src/lib/box_message.ts`）。その前に、リクエストボディが 16 KB を超えるものは 413 で断る（`src/lib/box_body.ts`。`Content-Length` を見たうえで、読みながらも数える）。改行を LF に揃え、連続する空行を 1 行にまとめてから、空と 1,000 文字超を断る
 4. Turnstile の検証（`src/lib/api/turnstile.ts`）。トークンが無効なら 403、検証そのものができなければ 503 を返し、どちらも投稿は受け付けない
 5. KV（`BOX_POSTS`）に保存する。キーは `post:{受け付けた時刻}:{ランダムな ID}`、90 日で消える。本文のほか、発信者情報の開示を求められたときのために送信元（IP、User-Agent、国、`CF-Ray`、送信元のポート）を残す。ポートは Worker からは読めないので、Cloudflare の Transform Rule で `X-Client-Port` ヘッダに載せている（`to_string(cf.edge.client_port)` を Set dynamic で設定）。同じルールが `X-Client-Port-Source: edge` も載せ、Worker はこの印があるときだけポートを残す（ルールが効かない staging と開発サーバーでは、送信者が付けた値を記録しない）
 6. 応答を返したあとに（`waitUntil`）、Claude API で分類し、Discord に通知し、結果を KV の記録に書き戻す
