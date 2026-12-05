@@ -204,6 +204,7 @@ pages-astro/
    │  ├─ comics/index.astro, comics/[id].astro
    │  ├─ illust/index.astro, illust/detail/[id].astro
    │  ├─ about.astro, contact.astro, secret.astro
+   │  ├─ box.astro, box/submit.ts                # 匿名投稿ボックスのページと、投稿の受付（POST）
    │  ├─ rss/feed.rdf.ts, rss/comics.rdf.ts, rss/illust.rdf.ts, sitemap.xml.ts
    │  ├─ artifacts/post-for-nostter.astro
    │  ├─ 400.astro, 404.astro, 500.astro
@@ -218,7 +219,7 @@ pages-astro/
 packages/cache-tags/        # Cache-Tag の文字列と、保存操作・手動パージごとのパージ対象
 ```
 
-いま存在するのはトップ（`index.astro`）、ブログ一覧（`blog/index.astro`）、タグ一覧（`tag.astro`）、記事詳細（`blog/[article_id].astro` と画像モーダルの URL）、限定公開記事の解錠（`blog/[article_id]/unlock.ts`）、固定ページ（`about.astro`、`contact.astro`、`secret.astro`、`artifacts/post-for-nostter.astro`）、フィード（`rss/feed.rdf.ts`、`rss/comics.rdf.ts`、`rss/illust.rdf.ts`、`sitemap.xml.ts`）、イラスト一覧（`illust/index.astro`）、イラスト詳細（`illust/detail/[id].astro`）、漫画一覧（`comics/index.astro`）、漫画詳細（`comics/[id].astro`）、`400.astro`、`404.astro`、`500.astro`。現行サイトのページはこれで全部そろった（M4）
+いま存在するのはトップ（`index.astro`）、ブログ一覧（`blog/index.astro`）、タグ一覧（`tag.astro`）、記事詳細（`blog/[article_id].astro` と画像モーダルの URL）、限定公開記事の解錠（`blog/[article_id]/unlock.ts`）、匿名投稿ボックス（`box.astro` と `box/submit.ts`）、固定ページ（`about.astro`、`contact.astro`、`secret.astro`、`artifacts/post-for-nostter.astro`）、フィード（`rss/feed.rdf.ts`、`rss/comics.rdf.ts`、`rss/illust.rdf.ts`、`sitemap.xml.ts`）、イラスト一覧（`illust/index.astro`）、イラスト詳細（`illust/detail/[id].astro`）、漫画一覧（`comics/index.astro`）、漫画詳細（`comics/[id].astro`）、`400.astro`、`404.astro`、`500.astro`。現行サイトのページはこれで全部そろった（M4）
 
 ### Worker のエントリ（src/worker.ts）
 
@@ -247,6 +248,28 @@ Astro 7 の `src/fetch.ts`（Advanced Routing）は使わず、wrangler の `mai
 - フィードの定義（パス・channel の題名と説明・メニューに出す名前）は `src/lib/feeds.ts` に 1 箇所で持つ。参照するのは、各エンドポイントの channel、head の `<link rel="alternate" type="application/rss+xml">`（`layouts/BaseLayout.astro`。リーダーの自動検出用で、3 つとも全ページに出す）、ヘッダーの RSS メニュー（`src/components/shell/HeaderButtons.astro`。RSS ボタンは `<details>` で開くメニューになっていて、3 つのフィードへのリンクと URL をコピーするボタンを並べる。island にはせず、外側のクリックと Esc で閉じることだけを短い script が行う）。フィードを足すときは `feeds.ts` に 1 件足し、4.5 の routes とログの除外（`src/mw/observe.ts`）にもパスを足す
 - sitemap（`/sitemap.xml`）は、現行と同じく入口になる 7 ページだけを載せる。`lastmod` は描画した時刻で、記事の保存でパージされたときに新しくなる。漫画・イラスト・タグ・info の保存には追従させない（現行サイトの `lastmod` も内容の更新には追従していない。追従させるためにタグを足すと、内容と無関係なパージでも全ページの `lastmod` が変わる）
 - `robots.txt` と `/.well-known/nostr.json` は `public/` の静的ファイル。`nostr.json` の CORS のヘッダは `public/_headers` で付ける。`robots.txt` は、現行の `/_next/` と `/api/` の Disallow を外し、`/_server-islands/` だけを Disallow にする（CSS や JS のある `/_astro/` はクローラに見せる）
+
+### 匿名投稿ボックス
+
+管理人に匿名でメッセージを送るページ（`/box`、issue #1486）。投稿は記事や漫画に結びつけない。届いた投稿は Discord で管理人だけが読み、返答はブログの記事で行う。
+
+投稿の受付（`POST /box/submit`、`src/pages/box/submit.ts`）は、次の順に処理する。
+
+1. 連打の制限。Rate Limiting バインディング（`POST_RATE_LIMIT`）で、IP ごと（IPv6 は /64 ごと）に 60 秒で 5 回まで。失敗した送信も数える。限定公開記事の解錠と同じバインディングを使い、キーに `box:` を付けて別々に数える
+2. 1 日の投稿数の制限。IP ごとに 5 件まで（日付は日本時間で区切る）。KV のカウンタで数え、数えるのは受け付けた投稿だけ。KV は反映に時間差があるので、ほぼ同時の送信では少し超えることがある（許容する）
+3. 本文の検証（`src/lib/box_message.ts`）。その前に、リクエストボディが 16 KB を超えるものは 413 で断る（`src/lib/box_body.ts`。`Content-Length` を見たうえで、読みながらも数える）。改行を LF に揃え、連続する空行を 1 行にまとめてから、空と 1,000 文字超を断る
+4. Turnstile の検証（`src/lib/api/turnstile.ts`）。トークンが無効なら 403、検証そのものができなければ 503 を返し、どちらも投稿は受け付けない
+5. KV（`BOX_POSTS`）に保存する。キーは `post:{受け付けた時刻}:{ランダムな ID}`、90 日で消える。本文のほか、発信者情報の開示を求められたときのために送信元（IP、User-Agent、国、`CF-Ray`、送信元のポート）を残す。ポートは Worker からは読めないので、Cloudflare の Transform Rule で `X-Client-Port` ヘッダに載せている（`to_string(cf.edge.client_port)` を Set dynamic で設定）。同じルールが `X-Client-Port-Source: edge` も載せ、Worker はこの印があるときだけポートを残す（ルールが効かない staging と開発サーバーでは、送信者が付けた値を記録しない）
+6. 応答を返したあとに（`waitUntil`）、Claude API で分類し、Discord に通知し、結果を KV の記録に書き戻す。KV は同じキーへの書き込みが 1 秒に 1 回までなので、書き戻しは受付の保存から 1 秒あまり空けてから行う（分類がすぐ失敗したときのため）
+
+- **分類**（`src/lib/box_moderation.ts`、`src/lib/api/moderation.ts`）は、通常（`normal`）・誹謗中傷（`insult`）・スパム疑惑（`spam`）の 3 つ。モデルは Claude Haiku で、出力は structured outputs で分類と理由に固定する。分類は通知先を決めるためだけに使い、投稿を捨てることはしない。判定基準を変えるときは、`MODERATION_SYSTEM_PROMPT` を直して `MODERATION_PROMPT_VERSION` を進める（版は判定結果と一緒に KV と通知に残る）。投稿の本文は信頼できない入力なので、ユーザーメッセージにだけ入れる
+- **分類できなかったとき**（タイムアウト、429、5xx、鍵の失効や残高切れ、判定の拒否、形式の違う出力）は、再判定の仕組みを持たず、「判定失敗」として通知する。鍵の失効のように直らない失敗にも、通知のラベルで気づける
+- **通知**（`src/lib/box_notify.ts`、`src/lib/api/discord.ts`）は、分類ごとに Discord のチャンネルを分ける。誹謗中傷と判定失敗は同じチャンネルへ送り、本文をスポイラーにして開くまで見えないようにする（本文の `|` と末尾の `\` で囲みが外れないよう、ゼロ幅スペースを挟む）。判定理由はスポイラーの外に出すが、モデルの出力なので、100 文字までの 1 行のインラインコードにして Discord の記法が効かないようにする。通知には KV のキーを載せ、送信元は載せない（Discord には期限なく残るので、送信元は 90 日で消える KV にだけ置く）。本文のメンションは無効にし、URL のプレビューも出さない
+- **国の制限**は WAF のカスタムルールで行う（投稿の受付への POST のうち、日本以外からのものを Block）。Worker では判定しない。WAF が止めた応答は JSON ではない 403 になる。フォームは理由を示さずに「受け付けられませんでした」とだけ表示する（JSON ではない 403 が国の制限によるものとは限らないため）。staging（workers.dev）は WAF の対象外なので、代わりに Cloudflare Access を `/box*` に掛けて、ログインした本人だけが投稿できるようにしている（ダッシュボードで設定）。Access の外になるプレビュー URL は `preview_urls = false` で止めている
+- **フォーム**（`src/components/box/BoxForm.astro`、`src/lib/box_form.ts`）は island にせず、script で動かす。Turnstile のウィジェットが自分で DOM を書き換えるため。送信のあと 60 秒は、ブラウザの中だけで次の送信を止める（押し間違いの連投を防ぐためで、サーバー側には同じ長さの制限を持たない）。script が動くまでは送信ボタンを無効にしておく
+- **Secrets Store** から読むのは、Turnstile のシークレットキー、Claude API の鍵、分類ごとの Webhook の URL。staging は Webhook を 3 分類ともテスト用のチャンネルに向け、KV も本番と分ける。Turnstile のサイトキーは公開の値なので `wrangler.toml` の vars に置く
+- **開発サーバー**では、Turnstile は公式のテスト用キー（必ず通る）を使う。Claude API の鍵と Webhook をローカルの Secrets Store に作っていなければ、投稿は「判定失敗」になり、通知は送られない（どちらもログに出る）
+- 他オリジンからの POST は、Astro の `checkOrigin`（既定で有効）が 403 にする
 
 ### データ取得
 
@@ -335,7 +358,7 @@ head（OGP・canonical・noindex・favicon）は `src/layouts/BaseLayout.astro` 
 
 - 現行の `pages/lib/secret_unlock.ts`（HMAC-SHA256 署名 Cookie `secret_unlock_{id}`、HttpOnly / Secure / path 限定 / 30 日、定数時間比較）をそのまま移植する（`src/lib/secret_unlock.ts`）。署名の方式と鍵（Secrets Store の `SECRET_ARTICLE_COOKIE_KEY`）が現行と同じなので、現行サイトで発行した Cookie は Astro 版でもそのまま有効
 - ゲートは記事詳細のページ（`blog/[article_id].astro`）で判定する。限定公開記事は、解錠の Cookie が有効なときだけ本文を描画し、それ以外は題名と入力フォームだけを出す（`SecretGate.astro`）。下書きプレビューでも同じく閲覧コードを求める
-- unlock は POST エンドポイント（`/blog/{id}/unlock`）にし、Workers の Rate Limiting バインディング（`SECRET_UNLOCK_RATE_LIMIT`）で IP ごとに 60 秒で 5 回までに制限する（colo 単位の近似である点は許容）。超えたら 429 を返す。IPv6 は、利用者が /64 の中でアドレスを変えられるので、/64 ごとに数える（`src/lib/rate_limit.ts`）
+- unlock は POST エンドポイント（`/blog/{id}/unlock`）にし、Workers の Rate Limiting バインディング（`POST_RATE_LIMIT`。匿名投稿ボックスと共用し、キーの接頭辞で分けて数える）で IP ごとに 60 秒で 5 回までに制限する（colo 単位の近似である点は許容）。超えたら 429 を返す。IPv6 は、利用者が /64 の中でアドレスを変えられるので、/64 ごとに数える（`src/lib/rate_limit.ts`）
 - 入力フォームは React の Island（`SecretGateForm.tsx`、`client:load`）。結果を JSON で受け取り、解錠できたらページを読み込み直す。正規でない表記の URL（`/blog/%74est` など）で開いているときは、Cookie の path と一致せず Cookie が送られないので、読み込み直す代わりに正規の URL へ移る。JS が動く前に送信された場合は通常のフォーム送信として受け、303 で記事へ戻す
 - 別オリジンからのフォーム送信は、Astro の既定の確認（`security.checkOrigin`）で 403 になる
 - 記事本体のレスポンスは `private, no-store`（解錠する前の表示も含む）。メタ情報には本文とサムネイルを出さず、`noindex` にする（解錠の状態にかかわらず）。一覧には従来どおり出さない

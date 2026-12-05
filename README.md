@@ -60,6 +60,8 @@ cd pages-astro
 npx wrangler secrets-store secret create <store_id> --name <NAME> --value <VALUE> --scopes workers
 ```
 
+匿名投稿ボックス（`/box`）の分類と通知をローカルで動かすときは、`CLAUDE_API_KEY_FOR_BOX`（Claude API の鍵）と `MESSAGE_PRD_NORMAL` / `MESSAGE_PRD_INSULT` / `MESSAGE_PRD_SPAM`（Discord の Webhook の URL。テスト用のチャンネルのものを入れる）を作ります。作らなくても投稿の受付までは動き、投稿は「判定失敗」として扱われます。
+
 ## 開発
 
 ### 全サービスの起動
