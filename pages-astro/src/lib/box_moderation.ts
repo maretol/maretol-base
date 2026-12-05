@@ -62,3 +62,20 @@ export function parseModeration(text: string): Moderation {
   }
   return { ok: true, category, reason }
 }
+
+// 動作確認用の分類の指定。本文がこの印で始まる投稿は、Claude API を呼ばずにその分類にする（`[test:insult] 本文` のように書く）。
+// 通知の分岐（チャンネル、スポイラー、判定失敗）を、モデルの判定に頼らずに確かめるためのもの。
+// 本番で効くと投稿者が分類を選べてしまうので、呼び出し側（lib/api/moderation.ts）は本番以外でだけ使う
+const TEST_REASON = '動作確認用の指定'
+const TEST_MARKS: Record<string, Moderation> = {
+  '[test:normal]': { ok: true, category: 'normal', reason: TEST_REASON },
+  '[test:insult]': { ok: true, category: 'insult', reason: TEST_REASON },
+  '[test:spam]': { ok: true, category: 'spam', reason: TEST_REASON },
+  '[test:fail]': { ok: false, cause: TEST_REASON },
+}
+
+// 本文の先頭に動作確認用の印があれば、その分類を返す。無ければ null
+export function readTestModeration(message: string): Moderation | null {
+  const mark = Object.keys(TEST_MARKS).find((mark) => message.startsWith(mark))
+  return mark === undefined ? null : TEST_MARKS[mark]
+}

@@ -120,12 +120,23 @@ export const POST: APIRoute = async ({ request, locals }) => {
   if (form === 'too_large') {
     return respond(413, { ok: false, error: '送信する内容が大きすぎます' })
   }
-  const checked = checkMessage(form?.get('message'))
+  // ボディを読めない、フォームとして解釈できない（途中で切れた multipart、Content-Type の誤りなど）。空の投稿と分けて残す
+  if (form === null) {
+    recordLogEvent(
+      locals,
+      createEvent('box_form_unreadable', {
+        content_type: request.headers.get('Content-Type'),
+        content_length: request.headers.get('Content-Length'),
+      }),
+    )
+    return respond(400, { ok: false, error: '送信した内容を読み取れませんでした。もう一度お試しください' })
+  }
+  const checked = checkMessage(form.get('message'))
   if (!checked.ok) {
     return respond(400, { ok: false, error: checked.error })
   }
 
-  const token = form?.get(TURNSTILE_FIELD)
+  const token = form.get(TURNSTILE_FIELD)
   if (typeof token !== 'string' || token === '') {
     return respond(403, { ok: false, error: '確認が完了していません。少し待ってからもう一度お試しください' })
   }

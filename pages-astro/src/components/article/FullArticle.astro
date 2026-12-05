@@ -76,6 +76,8 @@ const {
       draftKey={draftKey}
     />
     <Annotations annotations={annotations ?? []} />
+    {/* 本文のあとに続けて置くもの（匿名投稿ボックスのフォームなど） */}
+    <slot />
   </div>
   <div class={card.footer}>
     <div class="w-full space-y-4">

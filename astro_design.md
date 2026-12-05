@@ -251,7 +251,7 @@ Astro 7 の `src/fetch.ts`（Advanced Routing）は使わず、wrangler の `mai
 
 ### 匿名投稿ボックス
 
-管理人に匿名でメッセージを送るページ（`/box`、issue #1486）。投稿は記事や漫画に結びつけない。届いた投稿は Discord で管理人だけが読み、返答はブログの記事で行う。
+管理人に匿名でメッセージを送るページ（`/box`、issue #1486）。説明と注意書きは CMS の固定ページ（info の `/box`）に書き、ほかの固定ページと同じ部品（`InfoArticle`）で表示して、本文のあとにフォームを置く。info が無ければページは 404 になる。投稿は記事や漫画に結びつけない。届いた投稿は Discord で管理人だけが読み、返答はブログの記事で行う。
 
 投稿の受付（`POST /box/submit`、`src/pages/box/submit.ts`）は、次の順に処理する。
 
@@ -262,11 +262,11 @@ Astro 7 の `src/fetch.ts`（Advanced Routing）は使わず、wrangler の `mai
 5. KV（`BOX_POSTS`）に保存する。キーは `post:{受け付けた時刻}:{ランダムな ID}`、90 日で消える。本文のほか、発信者情報の開示を求められたときのために送信元（IP、User-Agent、国、`CF-Ray`、送信元のポート）を残す。ポートは Worker からは読めないので、Cloudflare の Transform Rule で `X-Client-Port` ヘッダに載せている（`to_string(cf.edge.client_port)` を Set dynamic で設定）。同じルールが `X-Client-Port-Source: edge` も載せ、Worker はこの印があるときだけポートを残す（ルールが効かない staging と開発サーバーでは、送信者が付けた値を記録しない）
 6. 応答を返したあとに（`waitUntil`）、Claude API で分類し、Discord に通知し、結果を KV の記録に書き戻す。KV は同じキーへの書き込みが 1 秒に 1 回までなので、書き戻しは受付の保存から 1 秒あまり空けてから行う（分類がすぐ失敗したときのため）
 
-- **分類**（`src/lib/box_moderation.ts`、`src/lib/api/moderation.ts`）は、通常（`normal`）・誹謗中傷（`insult`）・スパム疑惑（`spam`）の 3 つ。モデルは Claude Haiku で、出力は structured outputs で分類と理由に固定する。分類は通知先を決めるためだけに使い、投稿を捨てることはしない。判定基準を変えるときは、`MODERATION_SYSTEM_PROMPT` を直して `MODERATION_PROMPT_VERSION` を進める（版は判定結果と一緒に KV と通知に残る）。投稿の本文は信頼できない入力なので、ユーザーメッセージにだけ入れる
+- **分類**（`src/lib/box_moderation.ts`、`src/lib/api/moderation.ts`）は、通常（`normal`）・誹謗中傷（`insult`）・スパム疑惑（`spam`）の 3 つ。モデルは Claude Haiku で、出力は structured outputs で分類と理由に固定する。分類は通知先を決めるためだけに使い、投稿を捨てることはしない。判定基準を変えるときは、`MODERATION_SYSTEM_PROMPT` を直して `MODERATION_PROMPT_VERSION` を進める（版は判定結果と一緒に KV と通知に残る）。投稿の本文は信頼できない入力なので、ユーザーメッセージにだけ入れる。動作確認のため、staging と開発サーバーでは本文の先頭の印（`[test:normal]` / `[test:insult]` / `[test:spam]` / `[test:fail]`）で分類を指定でき、そのときは Claude API を呼ばない。本番では印も本文として分類する（投稿者が分類を選べないようにする）
 - **分類できなかったとき**（タイムアウト、429、5xx、鍵の失効や残高切れ、判定の拒否、形式の違う出力）は、再判定の仕組みを持たず、「判定失敗」として通知する。鍵の失効のように直らない失敗にも、通知のラベルで気づける
-- **通知**（`src/lib/box_notify.ts`、`src/lib/api/discord.ts`）は、分類ごとに Discord のチャンネルを分ける。誹謗中傷と判定失敗は同じチャンネルへ送り、本文をスポイラーにして開くまで見えないようにする（本文の `|` と末尾の `\` で囲みが外れないよう、ゼロ幅スペースを挟む）。判定理由はスポイラーの外に出すが、モデルの出力なので、100 文字までの 1 行のインラインコードにして Discord の記法が効かないようにする。通知には KV のキーを載せ、送信元は載せない（Discord には期限なく残るので、送信元は 90 日で消える KV にだけ置く）。本文のメンションは無効にし、URL のプレビューも出さない
+- **通知**（`src/lib/box_notify.ts`、`src/lib/api/discord.ts`）は、分類ごとに Discord のチャンネルを分ける。誹謗中傷と判定失敗は同じチャンネルへ送り、本文をスポイラーにして開くまで見えないようにする（本文の `|` で囲みが外れないよう、ゼロ幅スペースを挟む）。本文はどのチャンネルでもコードブロックに入れ、投稿者が Discord の記法（リンク、見出しなど）で通知の見え方を変えられないようにする（本文のバッククォートにもゼロ幅スペースを挟む）。上限（2,000 文字）を超える分は切り詰め、絵文字の途中では切らない。判定理由はスポイラーの外に出すが、モデルの出力なので、100 文字までの 1 行のインラインコードにして Discord の記法が効かないようにする。通知には KV のキーを載せ、送信元は載せない（Discord には期限なく残るので、送信元は 90 日で消える KV にだけ置く）。本文のメンションは無効にし、URL のプレビューも出さない
 - **国の制限**は WAF のカスタムルールで行う（投稿の受付への POST のうち、日本以外からのものを Block）。Worker では判定しない。WAF が止めた応答は JSON ではない 403 になる。フォームは理由を示さずに「受け付けられませんでした」とだけ表示する（JSON ではない 403 が国の制限によるものとは限らないため）。staging（workers.dev）は WAF の対象外なので、代わりに Cloudflare Access を `/box*` に掛けて、ログインした本人だけが投稿できるようにしている（ダッシュボードで設定）。Access の外になるプレビュー URL は `preview_urls = false` で止めている
-- **フォーム**（`src/components/box/BoxForm.astro`、`src/lib/box_form.ts`）は island にせず、script で動かす。Turnstile のウィジェットが自分で DOM を書き換えるため。送信のあと 60 秒は、ブラウザの中だけで次の送信を止める（押し間違いの連投を防ぐためで、サーバー側には同じ長さの制限を持たない）。script が動くまでは送信ボタンを無効にしておく
+- **フォーム**（`src/components/box/BoxForm.astro`、`src/lib/box_form.ts`）は island にせず、script で動かす。Turnstile のウィジェットが自分で DOM を書き換えるため。送信できたあとは、ページを読み込み直すまで送信ボタンを無効のままにする。読み込み直してから送ろうとしたときは、ブラウザに残した送信時刻（localStorage）を見て、60 秒経っていなければ送らずに断る（押し間違いの連投を防ぐためで、待ち時間は表示しない。サーバー側は続けて送るまでの時間を制限していない）。script が動くまでは送信ボタンを無効にしておく
 - **Secrets Store** から読むのは、Turnstile のシークレットキー、Claude API の鍵、分類ごとの Webhook の URL。staging は Webhook を 3 分類ともテスト用のチャンネルに向け、KV も本番と分ける。Turnstile のサイトキーは公開の値なので `wrangler.toml` の vars に置く
 - **開発サーバー**では、Turnstile は公式のテスト用キー（必ず通る）を使う。Claude API の鍵と Webhook をローカルの Secrets Store に作っていなければ、投稿は「判定失敗」になり、通知は送られない（どちらもログに出る）
 - 他オリジンからの POST は、Astro の `checkOrigin`（既定で有効）が 403 にする
