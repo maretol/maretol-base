@@ -66,6 +66,18 @@ describe('parse_getPOptionのテスト', () => {
     const result = getPOption(text)
     expect(result).toBe('artifact')
   })
+  it('自サイトの入口のページ（一覧・固定ページ）の場合', () => {
+    const text = [
+      'https://www.maretol.xyz/',
+      'https://www.maretol.xyz/contact',
+      'https://www.maretol.xyz/box',
+      'https://www.maretol.xyz/box/',
+    ]
+    text.forEach((t) => {
+      const result = getPOption(t)
+      expect(result).toBe('my_site')
+    })
+  })
   it('その他のURLの場合', () => {
     const text = 'https://example.com'
     const result = getPOption(text)
