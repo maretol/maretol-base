@@ -259,7 +259,7 @@ Astro 7 の `src/fetch.ts`（Advanced Routing）は使わず、wrangler の `mai
 2. 1 日の投稿数の制限。IP ごとに 5 件まで（日付は日本時間で区切る）。KV のカウンタで数え、数えるのは受け付けた投稿だけ。KV は反映に時間差があるので、ほぼ同時の送信では少し超えることがある（許容する）
 3. 本文の検証（`src/lib/box_message.ts`）。改行を LF に揃え、連続する空行を 1 行にまとめてから、空と 1,000 文字超を断る
 4. Turnstile の検証（`src/lib/api/turnstile.ts`）。トークンが無効なら 403、検証そのものができなければ 503 を返し、どちらも投稿は受け付けない
-5. KV（`BOX_POSTS`）に保存する。キーは `post:{受け付けた時刻}:{ランダムな ID}`、90 日で消える。本文のほか、発信者情報の開示を求められたときのために送信元（IP、User-Agent、国、`CF-Ray`、Transform Rule で載せていれば送信元のポート）を残す
+5. KV（`BOX_POSTS`）に保存する。キーは `post:{受け付けた時刻}:{ランダムな ID}`、90 日で消える。本文のほか、発信者情報の開示を求められたときのために送信元（IP、User-Agent、国、`CF-Ray`、送信元のポート）を残す。ポートは Worker からは読めないので、Cloudflare の Transform Rule で `X-Client-Port` ヘッダに載せている（`to_string(cf.edge.client_port)` を Set dynamic で設定。staging は対象外なので空になる）
 6. 応答を返したあとに（`waitUntil`）、Claude API で分類し、Discord に通知し、結果を KV の記録に書き戻す
 
 - **分類**（`src/lib/box_moderation.ts`、`src/lib/api/moderation.ts`）は、通常（`normal`）・誹謗中傷（`insult`）・スパム疑惑（`spam`）の 3 つ。モデルは Claude Haiku で、出力は structured outputs で分類と理由に固定する。分類は通知先を決めるためだけに使い、投稿を捨てることはしない。判定基準を変えるときは、`MODERATION_SYSTEM_PROMPT` を直して `MODERATION_PROMPT_VERSION` を進める（版は判定結果と一緒に KV と通知に残る）。投稿の本文は信頼できない入力なので、ユーザーメッセージにだけ入れる

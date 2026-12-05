@@ -20,8 +20,16 @@ export type SubmitResult = { ok: true } | { ok: false; error: string }
 
 // Turnstile のウィジェットがフォームに足す入力欄の名前
 const TURNSTILE_FIELD = 'cf-turnstile-response'
-// 送信元のポートを載せるヘッダ。Cloudflare の Transform Rule で載せているときだけ届く
+// 送信元のポートを載せるヘッダ。Cloudflare の Transform Rule（Set dynamic で to_string(cf.edge.client_port)）が上書きして載せる。
+// IPv4 を複数の契約者で共有している回線では、発信者の特定に IP と時刻のほかにポートが要る
 const CLIENT_PORT_HEADER = 'X-Client-Port'
+
+// ヘッダの値がポート番号として読めるときだけ残す。Transform Rule が無い環境（staging や開発サーバー）では、
+// 送信者が自分で付けた値がそのまま届くので、数字でないものは捨てる
+function readClientPort(headers: Headers): string | null {
+  const port = headers.get(CLIENT_PORT_HEADER)
+  return port !== null && /^\d{1,5}$/.test(port) ? port : null
+}
 
 function respond(status: number, result: SubmitResult): Response {
   return Response.json(result, { status })
@@ -99,7 +107,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     userAgent: request.headers.get('User-Agent'),
     country: request.headers.get('CF-IPCountry'),
     ray: request.headers.get('CF-Ray'),
-    clientPort: request.headers.get(CLIENT_PORT_HEADER),
+    clientPort: readClientPort(request.headers),
     moderation: null,
     notified: null,
   }
