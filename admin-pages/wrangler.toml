@@ -12,6 +12,9 @@ routes = [
     { pattern = "admin.maretol.xyz", custom_domain = true }
 ]
 workers_dev = false
+# バージョンごとのプレビュー URL（<バージョン ID の先頭>-admin-pages.….workers.dev）も出さない。
+# 別のホスト名になるので Access の外になり、認証なしで管理画面が開いてしまう
+preview_urls = false
 
 kv_namespaces = [
     # KVプレビュー（draftKey互換）のドラフト保存先
@@ -50,6 +53,9 @@ name = "admin-pages-stg"
 # アクセス制御下に設定済み（2026-07-11）のため公開しても認証がかかる
 routes = []
 workers_dev = true
+# プレビュー URL は Access の対象外で、認証なしで開けていた（2026-12-05 に確認）ので出さない。
+# top-level の値に頼らず、ここにも明示する
+preview_urls = false
 kv_namespaces = [
     { binding = "CMS_DRAFT", id = "d472c0eaca4947bd8dc216a463ae0703" }
 ]
