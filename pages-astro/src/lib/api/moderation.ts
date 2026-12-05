@@ -5,9 +5,11 @@ import {
   MODERATION_SCHEMA,
   MODERATION_SYSTEM_PROMPT,
   parseModeration,
+  readTestModeration,
   type Moderation,
 } from '@/lib/box_moderation'
 import { cachedRead } from '@/lib/cached_read'
+import { isProduction } from '@/lib/site'
 
 // 匿名投稿ボックスの投稿を Claude API で分類する。判定基準（プロンプト）と出力の形は lib/box_moderation.ts。
 // 分類できなかったとき（API の失敗、判定の拒否、形式の違う出力）は例外にせず、ok: false を返す。
@@ -46,6 +48,11 @@ function describeFailure(error: unknown): string {
 }
 
 export async function moderate(message: string): Promise<Moderation> {
+  // staging と開発サーバーでは、本文の先頭の印（`[test:insult]` など）で分類を指定できる。本番では印も本文として分類する
+  const specified = isProduction() ? null : readTestModeration(message)
+  if (specified !== null) {
+    return specified
+  }
   const client = await getClient()
   if (client === null) {
     return { ok: false, cause: 'API キーを読めない' }

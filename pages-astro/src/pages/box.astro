@@ -1,47 +1,26 @@
 ---
 import SiteLayout from '@/layouts/SiteLayout.astro'
+import InfoArticle from '@/components/article/InfoArticle.astro'
 import BoxForm from '@/components/box/BoxForm.astro'
-import { card } from '@/components/ui/card'
-import { cachePage } from '@/lib/cache'
-import { getHostname, SITE_NAME } from '@/lib/site'
-import { cn } from '@/lib/utils'
+import { loadInfoPage } from '@/lib/info_page'
 
 // 匿名投稿ボックス（astro_design.md「匿名投稿ボックス」）。投稿の受付は pages/box/submit.ts。
-// ページの内容は閲覧者によらず同じなので、エッジにキャッシュさせる（CMS のデータは使わないので、タグは layout だけ）
+// 説明と注意書きは CMS の info の /box に書き、そのあとにフォームを置く
 const PATH = '/box'
 const TITLE = '匿名メッセージ'
-const DESCRIPTION = '管理人に匿名でメッセージを送れます'
 
-cachePage(Astro.response, [])
-
-const title = `${TITLE} | ${SITE_NAME}`
-const meta = {
-  title,
-  description: DESCRIPTION,
-  ogTitle: title,
-  ogDescription: DESCRIPTION,
-  ogURL: `${getHostname()}${PATH}`,
+const page = await loadInfoPage(Astro, {
+  path: PATH,
+  metaTitle: TITLE,
+  description: '管理人に匿名でメッセージを送れます',
+})
+if (page instanceof Response) {
+  return page
 }
 ---
 
-<SiteLayout meta={meta} class="min-w-0">
-  <div lang="ja" class={cn(card.root, 'w-full bg-gray-100')}>
-    <div class={card.header}>
-      <h1 class={card.title}>{TITLE}</h1>
-    </div>
-    <hr class="border-gray-300 border-2 mx-6 mb-2 -mt-3" />
-    {/* 狭い画面では左右の余白を詰める。Turnstile のウィジェットは幅 300px より狭くならないため */}
-    <div class={cn(card.content, 'flex flex-col gap-6 px-3 pt-4 sm:mx-2 sm:px-6')}>
-      <div class="flex flex-col gap-2">
-        <p>管理人に匿名でメッセージを送れます。感想や質問などにお使いください。</p>
-        <ul class="list-disc pl-6 text-sm text-gray-700">
-          <li>お返事をする場合は、ブログの記事で行います。個別の返信はできません。</li>
-          <li>送信は日本国内からのみ受け付けています。</li>
-          <li>内容の確認に、AI による自動の分類を使っています。</li>
-          <li>不正な利用への対応のため、送信元の IP アドレスなどの情報を記録します。</li>
-        </ul>
-      </div>
-      <BoxForm />
-    </div>
-  </div>
+<SiteLayout meta={page.meta} class="min-w-0">
+  <InfoArticle info={page.info} title={TITLE} path={PATH} articleID="box">
+    <BoxForm />
+  </InfoArticle>
 </SiteLayout>

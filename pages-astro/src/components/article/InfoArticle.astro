@@ -3,7 +3,7 @@ import type { infoAPIResult } from 'api-types'
 import FullArticle from './FullArticle.astro'
 import { getHostname } from '@/lib/site'
 
-// 固定ページ（about / contact など、CMS の info）の本文
+// 固定ページ（about / contact など、CMS の info）の本文。slot の中身は本文のあとに続けて置く
 type Props = {
   info: infoAPIResult
   // 見出しに出す題名
@@ -31,5 +31,7 @@ const { info, title, path, articleID } = Astro.props
     type="info"
     shareURL={`${getHostname()}${path}`}
     annotations={info.annotations}
-  />
+  >
+    <slot />
+  </FullArticle>
 </div>

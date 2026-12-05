@@ -8,7 +8,8 @@ import { cn } from '@/lib/utils'
 // island にしないのは、Turnstile のウィジェットが自分で DOM を書き換えるため（React の管理下に置くと、描画の順序を合わせる処理が要る）
 ---
 
-<form method="post" action="/box/submit" data-box-form class="flex flex-col gap-3">
+{/* 左右の余白は本文（ArticleContent.astro）と同じにして、幅を揃える */}
+<form method="post" action="/box/submit" data-box-form class="flex flex-col gap-3 px-2 lg:px-6">
   <textarea
     name="message"
     rows="8"
@@ -20,16 +21,13 @@ import { cn } from '@/lib/utils'
   ></textarea>
   <p class="text-right text-sm text-gray-600"><span data-box-count>0</span> / {MAX_MESSAGE_LENGTH}</p>
   {/* Turnstile のウィジェット。api.js がこの中に描画し、トークンを入れた入力欄（cf-turnstile-response）をフォームに足す */}
-  {/* ウィジェットの幅は 300px で固定。それより狭い画面（幅 320px など）では、はみ出さないよう少し縮める */}
-  <div class="cf-turnstile origin-top-left max-[330px]:scale-95" data-sitekey={getSiteKey()}></div>
-  <p
-    role="status"
-    data-box-status
-    class="min-h-5 text-sm data-[state=error]:text-red-500 data-[state=success]:text-green-700"
-  >
-  </p>
+  {/* ウィジェットの幅は 300px で固定。フォームの幅がそれより狭くなる画面（幅 366px 未満）では、はみ出さないよう縮める。
+      フォームの幅は画面の幅 - 66px（左右の余白の分）なので、幅 320px の画面（254px）に収まる倍率にする */}
+  <div class="cf-turnstile origin-top-left max-[366px]:scale-[0.84]" data-sitekey={getSiteKey()}></div>
   {/* script が動くまでは送信させない。動かない環境で送信すると、JSON の応答がそのまま表示されるため */}
   <button type="submit" disabled class={cn(buttonVariants(), 'w-full font-suse sm:w-60')}>送信する</button>
+  {/* 送信できなかったときのエラー。ボタンの下に出す。送信できたことは、ボタンの文言（送信しました）で示す */}
+  <p role="status" data-box-status class="min-h-5 text-sm text-red-500"></p>
   <noscript><p class="text-sm text-red-500">送信には JavaScript が必要です。</p></noscript>
 </form>
 
