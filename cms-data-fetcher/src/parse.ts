@@ -221,14 +221,14 @@ function getPOption(text: string) {
   }
 }
 
-// トップページ、/blog, /illust, /comics, /about, /cotact などの特定のパスに完全に一致する場合
+// トップページ、/blog, /illust, /comics, /about, /contact, /box などの特定のパスに完全に一致する場合
 function isMySite(hostname: string, pathname: string) {
   const mySiteDomain = ['maretol.xyz', 'www.maretol.xyz']
   if (!mySiteDomain.includes(hostname)) {
     return false
   }
   pathname = pathname.endsWith('/') ? pathname : pathname + '/'
-  const mySitePaths = ['/', '/blog/', '/illust/', '/comics/', '/about/', '/contact/']
+  const mySitePaths = ['/', '/blog/', '/illust/', '/comics/', '/about/', '/contact/', '/box/']
   if (mySitePaths.includes(pathname)) {
     return true
   }

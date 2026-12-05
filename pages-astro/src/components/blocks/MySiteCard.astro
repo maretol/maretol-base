@@ -1,5 +1,13 @@
 ---
-import { BookOpenIcon, HouseIcon, ImageIcon, InfoIcon, MailIcon, NotebookTextIcon } from '@lucide/astro'
+import {
+  BookOpenIcon,
+  HouseIcon,
+  ImageIcon,
+  InfoIcon,
+  MailIcon,
+  MessageCircleIcon,
+  NotebookTextIcon,
+} from '@lucide/astro'
 import { buttonVariants } from '@/components/ui/button'
 import { cn, parseURL } from '@/lib/utils'
 
@@ -15,6 +23,7 @@ const details = {
   '/comics/': { Icon: BookOpenIcon, text: 'Comics', path: '/comics', description: 'マンガ | Martol Base' },
   '/about/': { Icon: InfoIcon, text: 'About', path: '/about', description: 'このサイトについて | Martol Base' },
   '/contact/': { Icon: MailIcon, text: 'Contact', path: '/contact', description: 'お問い合わせ・連絡 | Martol Base' },
+  '/box/': { Icon: MessageCircleIcon, text: 'Message Box', path: '/box', description: '匿名メッセージ | Martol Base' },
 } as const
 
 // URL として読めないものは未対応として表示する
@@ -23,23 +32,21 @@ const key = pathname.endsWith('/') ? pathname : pathname + '/'
 const detail = key in details ? details[key as keyof typeof details] : null
 ---
 
-{
-  detail ? (
-    <div class="max-w-2xl">
-      <div class="flex flex-row items-center gap-2 p-4 bg-gray-300 rounded-lg">
-        <div class="w-full">
-          <div class="flex items-center gap-2 w-full">
-            <detail.Icon class="w-4 h-4" />
-            <div class="text-sm font-semibold text-gray-700">{detail.text}</div>
-          </div>
-          <p class="text-xs text-gray-500 ml-1">{detail.description}</p>
+{detail ? (
+  <div class="max-w-2xl">
+    <div class="flex flex-row items-center gap-2 p-4 bg-gray-300 rounded-lg">
+      <div class="w-full">
+        <div class="flex items-center gap-2 w-full">
+          <detail.Icon class="w-4 h-4" />
+          <div class="text-sm font-semibold text-gray-700">{detail.text}</div>
         </div>
-        <a href={detail.path} class={cn(buttonVariants(), 'h-8')}>
-          Go to page
-        </a>
+        <p class="text-xs text-gray-500 ml-1">{detail.description}</p>
       </div>
+      <a href={detail.path} class={cn(buttonVariants(), 'h-8')}>
+        Go to page
+      </a>
     </div>
-  ) : (
-    <p>未対応: {text}</p>
-  )
-}
+  </div>
+) : (
+  <p>未対応: {text}</p>
+)}
