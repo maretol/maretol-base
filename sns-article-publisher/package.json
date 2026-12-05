@@ -14,7 +14,7 @@
     "typecheck": "wrangler types && tsc --noEmit"
   },
   "dependencies": {
-    "@atproto/api": "^0.32.7",
+    "@atproto/api": "^0.32.9",
     "oauth": "^0.10.2"
   },
   "devDependencies": {
