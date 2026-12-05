@@ -30,6 +30,7 @@ export default defineConfig({
         include: [
           // @astrojs/internal-helpers が持つ picomatch は CommonJS で、最適化を通さないと workerd で `require is not defined` になり、開発サーバーが起動しない
           '@astrojs/internal-helpers > picomatch',
+          '@anthropic-ai/sdk',
           '@lucide/astro',
           'lucide-react',
           '@radix-ui/react-dialog',
