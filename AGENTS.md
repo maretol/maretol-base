@@ -71,7 +71,7 @@ npm run test:sns       # SNS Worker テスト
 - **管理ページ**: Next.js + @opennextjs/cloudflare
 - **CMS**: 内製（D1 + admin-pages）
 - **UI**: Radix UI, shadcn/ui, Tailwind CSS 4, Lucide React icons
-- **テスト**: Vitest + @cloudflare/vitest-pool-workers
+- **テスト**: Vitest
 
 ### 独自仕様
 - CMS 記事内の独自文法あり
