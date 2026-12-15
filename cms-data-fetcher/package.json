@@ -14,11 +14,11 @@
     "typecheck": "wrangler types && tsc --noEmit"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261125.1",
+    "@cloudflare/workers-types": "^5.20261207.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "5.1.2",
-    "wrangler": "^4.171.0"
+    "wrangler": "^4.171.1"
   },
   "dependencies": {
     "cheerio": "^1.1.2",
