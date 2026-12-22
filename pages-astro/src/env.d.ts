@@ -1,7 +1,7 @@
 /// <reference path="../../cms-data-fetcher/types.d.ts" />
 /// <reference path="../../ogp-data-fetcher/types.d.ts" />
 
-// wrangler types（worker-configuration.d.ts）は Service Binding を Fetcher としか出力しないので、
+// cloudflare.config.ts から作られる型（.cloudflare/types/index.d.ts）は Service Binding の RPC メソッドを持たないので、
 // RPC メソッドの型をここで付ける（pages / admin-pages の env.d.ts と同じやり方）。
 // `import { env } from 'cloudflare:workers'` は Cloudflare.Env、WorkerEntrypoint<Env> や Hono の Bindings はグローバルの Env を見る
 declare namespace Cloudflare {

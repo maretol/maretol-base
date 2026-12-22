@@ -76,23 +76,15 @@ jobs:
         working-directory: ./
         # run: npm run check:astro
         run: echo "TypeScript 7ではastro checkは対応していないのでチェックは飛ばす。対応後あらためてcheckをするようにする"
-      # 環境はビルド時に決まる（CLOUDFLARE_ENV=staging）。wrangler deploy は生成された設定を使うので -e は付けない
+      # 環境はビルド時のモードで決まる（astro build --mode staging）。cf deploy --prebuilt はビルド出力（.cloudflare/output）に記録されたモードと設定を使うので --mode は付けない
       - name: build
         working-directory: ./
         run: npm run build-stg:astro
-      - name: deploy dry run by wrangler
-        id: deploy-dry
-        uses: cloudflare/wrangler-action@v4
-        with:
-          wranglerVersion: ${{ env.WRANGLER_VERSION }}
-          apiToken: ${{ secrets.CF_API_TOKEN }}
-          accountId: ${{ secrets.CF_ACCOUNT_ID }}
-          workingDirectory: ./pages-astro
-          command: deploy --dry-run
-      - name: show done command
+      # pages-astro は cloudflare.config.ts を使うので wrangler ではなく cf でデプロイする（#1515）。dry run は API を呼ばないので認証情報は渡さない
+      - name: deploy dry run by cf
         env:
-          CMD_OUTPUT: ${{ steps.deploy-dry.outputs.command-output }}
-        run: echo $CMD_OUTPUT
+          CF_SEND_TELEMETRY: 'false'
+        run: npx cf deploy --prebuilt --dry-run
 
   build-and-deploy-dry-admin-pages:
     needs: changes

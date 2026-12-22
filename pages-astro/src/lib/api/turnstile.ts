@@ -7,7 +7,7 @@ const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverif
 const TIMEOUT_MS = 5000
 
 // 開発サーバーで使う、Turnstile の公式のテスト用キー（必ず通る）。
-// 開発サーバーは wrangler.toml の既定の vars（本番のサイトキー）を読むが、本番のキーは localhost では動かない
+// 開発サーバーは cloudflare.config.ts の本番の設定（本番のサイトキー）を読むが、本番のキーは localhost では動かない
 const DEV_SITE_KEY = '1x00000000000000000000AA'
 const DEV_SECRET = '1x0000000000000000000000000000000AA'
 
