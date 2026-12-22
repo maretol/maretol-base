@@ -1,2 +1,4 @@
 dist/
 .astro/
+# cf / @cloudflare/vite-plugin の生成物（ビルド出力、型定義、ローカル開発の状態）
+.cloudflare/

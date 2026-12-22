@@ -10,7 +10,7 @@ export function getHostname(): string {
 }
 
 // 本番かどうか。アクセス解析のタグ（beacon / Clarity）は本番だけに出す。
-// 開発サーバーは wrangler.toml の既定の vars（本番の値）を読むので、ENV だけでは見分けられない
+// 開発サーバーは cloudflare.config.ts の本番の設定（HOST や ENV は本番の値）を読むので、ENV だけでは見分けられない
 export function isProduction(): boolean {
   return !import.meta.env.DEV && env.ENV === 'PRD'
 }

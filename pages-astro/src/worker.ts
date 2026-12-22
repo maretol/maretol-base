@@ -1,4 +1,4 @@
-// Worker のエントリ（wrangler.toml の main）。閲覧者のリクエストもパージ要求もこの default entrypoint が受ける。
+// Worker のエントリ（cloudflare.config.ts の entrypoint）。閲覧者のリクエストもパージ要求もこの default entrypoint が受ける。
 // Workers Cache のパージは呼び出した entrypoint のキャッシュにしか届かないので、パージ入口はここに置く（astro_design.md 4.4）
 import { WorkerEntrypoint } from 'cloudflare:workers'
 import { Hono } from 'hono'
