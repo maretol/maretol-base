@@ -53,8 +53,8 @@ jobs:
             workflow:
               - ".github/workflows/**"
 
-  # 公開サイト（Astro 版、maretol-base-v4。www.maretol.xyz の custom domain は wrangler.toml の routes）。
-  # 環境はビルド時に決まる（wrangler.toml の既定が本番）ので、wrangler deploy に -e は付けない
+  # 公開サイト（Astro 版、maretol-base-v4。www.maretol.xyz の custom domain は cloudflare.config.ts の domains）。
+  # 環境はビルド時のモードで決まる（モードなしの astro build が本番）。cf deploy --prebuilt はビルド出力に記録された設定を使う
   deploy-pages-astro:
     needs: changes
     if: ${{ needs.changes.outputs.pages-astro == 'true' || needs.changes.outputs.workflow == 'true' }}
@@ -80,19 +80,13 @@ jobs:
       - name: build
         working-directory: ./
         run: npm run build:astro
-      - name: deploy by wrangler
-        id: deploy
-        uses: cloudflare/wrangler-action@v4
-        with:
-          wranglerVersion: ${{ env.WRANGLER_VERSION }}
-          apiToken: ${{ secrets.CF_API_TOKEN }}
-          accountId: ${{ secrets.CF_ACCOUNT_ID }}
-          workingDirectory: ./pages-astro
-          command: deploy
-      - name: show done command
+      # pages-astro は cloudflare.config.ts を使うので wrangler ではなく cf でデプロイする（#1515）
+      - name: deploy by cf
         env:
-          CMD_OUTPUT: ${{ steps.deploy.outputs.command-output }}
-        run: echo $CMD_OUTPUT
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_SEND_TELEMETRY: 'false'
+        run: npx cf deploy --prebuilt
 
   deploy-admin-pages:
     needs: changes

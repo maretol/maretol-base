@@ -53,7 +53,7 @@ admin-pages ──▶ D1 に保存
 
 ### 4.1 ヘッダ
 
-`pages-astro` の wrangler で `[cache] enabled = true` とし、レスポンスに次を付ける
+`pages-astro` の `cloudflare.config.ts` で `cache: { enabled: true }` とし、レスポンスに次を付ける
 
 | 対象 | `Cloudflare-CDN-Cache-Control` | `Cache-Control` | `Cache-Tag` |
 |---|---|---|---|
@@ -189,10 +189,10 @@ M1 の時点では「内部ルート + `ctx.props` による認可」を第一�
 ```
 pages-astro/
 ├─ astro.config.ts          # output: 'server'、Cloudflare アダプタ、React、Tailwind
-├─ wrangler.toml            # maretol-base-v4 / env.staging: maretol-base-v4-stg
+├─ cloudflare.config.ts     # maretol-base-v4 / モード staging: maretol-base-v4-stg（wrangler.toml は使わない。#1515）
 ├─ tailwind.config.ts       # 現行 pages の設定を引き継ぐ（global.css の @config から読む）
 └─ src/
-   ├─ worker.ts             # Worker のエントリ（wrangler の main）。Hono + RPC メソッド
+   ├─ worker.ts             # Worker のエントリ（cloudflare.config.ts の entrypoint）。Hono + RPC メソッド
    ├─ mw/                   # cache / headers / purge / query / observe
    ├─ lib/                  # RPC 呼び出し、キャッシュヘッダ、画像 URL、OGP、ページ番号
    ├─ pages/
@@ -223,7 +223,7 @@ packages/cache-tags/        # Cache-Tag の文字列と、保存操作・手動�
 
 ### Worker のエントリ（src/worker.ts）
 
-Astro 7 の `src/fetch.ts`（Advanced Routing）は使わず、wrangler の `main` に自前のエントリを指定する。`src/fetch.ts` はアダプタの既定エントリ経由だと `fetch(request)` の引数 1 つで呼ばれ、`ExecutionContext` を受け取れないため。Cloudflare 用のハンドラ `cf()`（`@astrojs/cloudflare/hono`）も自前のエントリで使う前提になっている
+Astro 7 の `src/fetch.ts`（Advanced Routing）は使わず、`cloudflare.config.ts` の `entrypoint` に自前のエントリを指定する。`src/fetch.ts` はアダプタの既定エントリ経由だと `fetch(request)` の引数 1 つで呼ばれ、`ExecutionContext` を受け取れないため。Cloudflare 用のハンドラ `cf()`（`@astrojs/cloudflare/hono`）も自前のエントリで使う前提になっている
 
 エントリは Hono のアプリを `WorkerEntrypoint` のクラスで包む。クラスにするのは、パージ用の RPC メソッドを default entrypoint に置くため（4.4）
 
@@ -277,9 +277,9 @@ Astro 7 の `src/fetch.ts`（Advanced Routing）は使わず、wrangler の `mai
 
 サイドバー（`src/components/shell/sidebar/BlogSidebar.astro`）は、固定文言・最新の漫画・イラスト・記事・タグの 5 つを自分で取得する。取得できなかった区画は、枠を残して「取得できませんでした」と出し、不完全なページとして記録する（10 分キャッシュ）。本文は表示する。固定文言に該当する項目が無い場合も同じ表示にする。タグの一覧と記事の一覧は、ページ本体とサイドバーの両方が取得するので、info と同じく取得中の Promise を `Astro.locals` に置いて 1 回の描画の中で共有する（ブログ一覧の 1 ページ目では、サイドバーは本体が取得した一覧の先頭を使う）。サイドバーはページの HTML に含める（Server Island にはしない。JS が無くても最新の一覧へのリンクが出ることと、取得が自サイトの中で完結して速いことから）
 
-RPC メソッドの型は `src/env.d.ts` で付ける。`cms-data-fetcher/types.d.ts` と `ogp-data-fetcher/types.d.ts` を参照し、`Cloudflare.Env` とグローバルの `Env` の `CMS_RPC` / `OGP_RPC` を `Service<…>` として宣言する（`wrangler types` は Service Binding を `Fetcher` としか出力しない。pages / admin-pages の `env.d.ts` と同じやり方で、キャストは使わない）
+RPC メソッドの型は `src/env.d.ts` で付ける。`cms-data-fetcher/types.d.ts` と `ogp-data-fetcher/types.d.ts` を参照し、`Cloudflare.Env` とグローバルの `Env` の `CMS_RPC` / `OGP_RPC` を `Service<…>` として宣言する（`cloudflare.config.ts` から作られる型（`.cloudflare/types/index.d.ts`）は Service Binding の RPC メソッドを持たない。pages / admin-pages の `env.d.ts` と同じやり方で、キャストは使わない）
 
-絶対 URL（OGP・canonical・RSS など）は環境ごとの `HOST`（wrangler.toml の vars）から作る（`src/lib/site.ts`）。astro.config.ts の `site` は設定しない。ビルド時に決まる値なので、本番の URL を書くと staging でも `Astro.site` が本番を指す
+絶対 URL（OGP・canonical・RSS など）は環境ごとの `HOST`（cloudflare.config.ts の `env`）から作る（`src/lib/site.ts`）。astro.config.ts の `site` は設定しない。ビルド時に決まる値なので、本番の URL を書くと staging でも `Astro.site` が本番を指す
 
 ### 画像
 
@@ -347,11 +347,12 @@ head（OGP・canonical・noindex・favicon）は `src/layouts/BaseLayout.astro` 
 
 ### ビルド・デプロイ・ローカル開発
 
-- 環境はビルド時に決まる。staging は `CLOUDFLARE_ENV=staging astro build` のあと `wrangler deploy`（`-e staging` は効かない）。`npm run deploy-stg:astro`
+- 設定は `cloudflare.config.ts`（`@astrojs/cloudflare` 15 から wrangler.toml は読まれない。#1515）。デプロイは wrangler ではなく `cf`（Cloudflare の CLI）で行う
+- 環境はビルド時のモードで決まる。staging は `astro build --mode staging` のあと `cf deploy --prebuilt`（ビルド出力 `.cloudflare/output` に記録されたモードと設定でデプロイされる）。`npm run deploy-stg:astro`。モードなしのビルドは本番の設定になり、`staging` 以外の知らないモードはエラーにしている
 - `astro check` は TypeScript 7 に未対応のため、このワークスペースだけ TypeScript 6 を使う
-- ローカル開発は `npm run dev:cms` と `npm run dev:ogp` を起動した状態で `npm run dev:astro`。Service Binding はローカルの fetcher につながる。R2 と Images binding は `remote = true` で実物を読む（cms-data-fetcher の D1 と同じ扱い）
+- ローカル開発は `npm run dev:cms` と `npm run dev:ogp` を起動した状態で `npm run dev:astro`。Service Binding はローカルの fetcher につながる。R2 と Images binding は `dev: { remote: true }` で実物を読む（cms-data-fetcher の D1 と同じ扱い）。リモートの接続には `npx cf auth login` が要る（wrangler のログインは引き継がれない）
 - Workers Cache はローカルでは働かない。キャッシュとパージの確認は staging で行う
-- デプロイ: staging は main 宛て PR（`deploy_stg.yaml`）で `maretol-base-v4-stg` へ、本番は main への push（`deploy_prd.yaml`）で `maretol-base-v4` へ出す。本番の Worker は `www.maretol.xyz` の custom domain で配信する（M6 で切替済み。7 章）。workers.dev は staging だけ。wrangler.toml の `routes` は環境に継承されるので、`[env.staging]` には `routes = []` を置いて本番の custom domain を継承させない（無いと staging のデプロイのたびに CI の wrangler が www を stg へ付け替える。#1443）
+- デプロイ: staging は main 宛て PR（`deploy_stg.yaml`）で `maretol-base-v4-stg` へ、本番は main への push（`deploy_prd.yaml`）で `maretol-base-v4` へ出す。本番の Worker は `www.maretol.xyz` の custom domain で配信する（M6 で切替済み。7 章）。workers.dev は staging だけ。custom domain は `cloudflare.config.ts` の `domains` で、staging のモードでは必ず空にする（staging に付くと、staging のデプロイが www を stg へ付け替える。#1443）。モードごとに完全な設定を返すので、wrangler の env のような継承は起きない
 - e2e（`e2e/`、Playwright）は main 宛て PR の staging デプロイ後（`deploy_stg.yaml` の e2e ジョブ）に `maretol-base-v4-stg` に対して走る。development への push では走らせない
 
 ## 6. 限定公開記事
